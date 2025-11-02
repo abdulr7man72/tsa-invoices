@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title || "Purchases" %></title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+
+<body class="bg-slate-100 text-slate-800 flex min-h-screen">
+  <% const currentBranch = (typeof branch !== 'undefined' && branch) ? branch : ''; %>
+  <% const branchpos = (typeof branch !== 'undefined' && branch) === 'bgr01' ? 'products' : branch === 'spl01' ? 'products/simplak' : ''; %>
+  <!-- ✅ Sidebar -->
+  <aside class="bg-slate-900 text-white w-64 p-4 space-y-3 hidden md:block">
+    <h1 class="text-xl font-bold mb-4">Dashboard</h1>
+    <nav class="flex flex-col gap-2">
+      <a href="/purchases/<%= currentBranch %>" class="hover:bg-slate-700 px-3 py-2 rounded">Purchases <%= currentBranch %></a>
+      <a href="/invoices/<%= currentBranch %>" class="hover:bg-slate-700 px-3 py-2 rounded">Invoices <%= currentBranch %></a>
+      <a href="https://the-shawarma3-production-3783.up.railway.app/<%= branchpos %>" class="hover:bg-slate-700 px-3 py-2 rounded">pos <%= currentBranch %></a>
+
+    </nav>
+  </aside>
+
+    <!-- ✅ Button for mobile -->
+    <button id="toggleSidebar"
+      class="fixed top-3 left-3 md:hidden bg-slate-900 text-white p-2 rounded-lg z-50">
+      ☰
+    </button>
+
+    <!-- ✅ Sidebar overlay for mobile -->
+    <div id="mobileSidebar"
+      class="fixed inset-0 bg-slate-900/90 text-white w-64 p-4 hidden z-40">
+      <button id="closeSidebar"
+        class="absolute top-3 right-3 text-xl">✕</button>
+    <nav class="flex flex-col gap-2">
+      <a href="/purchases/<%= currentBranch %>" class="hover:bg-slate-700 px-3 py-2 rounded">Purchases <%= currentBranch %></a>
+      <a href="/invoices/<%= currentBranch %>" class="hover:bg-slate-700 px-3 py-2 rounded">Invoices <%= currentBranch %></a>
+    </nav>
+    </div>
+
+    <!-- ✅ Main content -->
+    <main class="flex-1 p-4 md:ml-0">
+      <%- body %>
+    </main>
+
+    <script>
+    const btn = document.getElementById('toggleSidebar');
+    const mobileSidebar = document.getElementById('mobileSidebar');
+    const closeBtn = document.getElementById('closeSidebar');
+
+    btn.addEventListener('click', () => mobileSidebar.classList.remove('hidden'));
+    closeBtn.addEventListener('click', () => mobileSidebar.classList.add('hidden'));
+  </script>
+  </body>
+</html>

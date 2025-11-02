@@ -1,0 +1,191 @@
+<!-- Modal (Partial) -->
+<div id="invoiceModal" class="fixed inset-0 bg-black/50 hidden md:flex items-center justify-center z-50">
+  <div class="bg-white w-11/12 max-w-2xl rounded-xl p-5 shadow-lg relative">
+    <!-- Actions -->
+    <div class="absolute top-3 right-3 flex gap-2">
+      <button onclick="printInvoice()" class="px-3 py-1.5 rounded bg-slate-900 text-white text-sm">Print</button>
+      <button onclick="closeModal()" class="text-xl leading-none">✕</button>
+    </div>
+
+    <!-- Header -->
+    <h2 class="text-lg font-bold mb-3">Invoice #<%= invoice.invoiceNumber %></h2>
+
+    <!-- Meta -->
+    <div class="grid sm:grid-cols-2 gap-3 text-sm mb-4">
+      <div class="space-y-1">
+        <p><b>Branch:</b> <%= invoice.cabang?.name || '-' %> (<%= (invoice.cabang?.code || '-').toUpperCase() %>)</p>
+        <p><b>Alamat:</b> <%= invoice.cabang?.address || '-' %></p>
+        <p><b>Tanggal:</b> <%= new Date(invoice.date).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) %></p>
+      </div>
+      <div class="space-y-1">
+        <p><b>Customer:</b> <%= invoice.customer?.name || '-' %></p>
+        <p><b>Phone:</b> <%= invoice.customer?.phone || '-' %></p>
+        <p><b>Price Type:</b> <%= invoice.priceType || '-' %></p>
+        <p><b>Payment:</b> <%= invoice.paymentMethod || '-' %></p>
+      </div>
+    </div>
+
+    <!-- Items -->
+    <div id="printArea" class="mb-3">
+      <p class="font-semibold mb-1">Items</p>
+      <div class="border rounded-lg divide-y">
+        <% const itemsObj = invoice.items || {}; const keys = Object.keys(itemsObj); %>
+        <% if (keys.length === 0) { %>
+          <div class="p-2 text-slate-500 text-sm">No items</div>
+        <% } else { %>
+          <% keys.forEach(k => {
+               const it = itemsObj[k] || {};
+               const qty = Number(it.quantity || 0);
+               const name = it.name || '-';
+               const basePrice = Number(it.price || 0);
+               const addons = Array.isArray(it.addons) ? it.addons : [];
+               const note = it.note || '';
+          %>
+            <div class="p-2 text-sm">
+              <div class="flex items-center justify-between">
+                <div><b><%= name %></b> <span class="text-slate-500">× <%= qty %></span></div>
+                <div class="font-semibold">Rp <%= basePrice.toLocaleString('id-ID') %></div>
+              </div>
+              <% if (addons.length) { %>
+                <div class="text-xs text-slate-600 mt-1">Addons: <%= addons.join(', ') %></div>
+              <% } %>
+              <% if (note) { %>
+                <div class="text-xs text-slate-600 mt-1">Note: <%= note %></div>
+              <% } %>
+            </div>
+          <% }) %>
+        <% } %>
+      </div>
+
+      <!-- Totals -->
+      <% const after  = Number(invoice.total || 0);
+         const disc   = Number(invoice.discount || 0);
+         const before = after + disc; %>
+
+      <div class="grid sm:grid-cols-3 gap-3 mt-4">
+        <div class="bg-slate-50 border rounded-lg p-3 text-center">
+          <p class="text-slate-500 text-xs">Subtotal (Before)</p>
+          <p class="font-semibold">Rp <%= before.toLocaleString('id-ID') %></p>
+        </div>
+        <div class="bg-slate-50 border rounded-lg p-3 text-center">
+          <p class="text-slate-500 text-xs">Diskon Manual</p>
+          <p class="font-semibold text-orange-600">Rp <%= disc.toLocaleString('id-ID') %></p>
+        </div>
+        <div class="bg-slate-50 border rounded-lg p-3 text-center">
+          <p class="text-slate-500 text-xs">Total (After)</p>
+          <p class="font-semibold text-green-700">Rp <%= after.toLocaleString('id-ID') %></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Print helper styles (only for screen, print handled in popup) -->
+    <style>
+      @media (max-width: 640px){
+        #invoiceModal .grid { gap: .5rem; }
+      }
+    </style>
+
+    <script>
+      // Open a lightweight print window with only the invoice content
+      function printInvoice() {
+        const area = document.getElementById('printArea');
+        if (!area) return;
+
+        const content = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Invoice #<%= invoice.invoiceNumber %></title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  *{box-sizing:border-box}
+  body{font-family:Arial,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,sans-serif;margin:20px;color:#111}
+  h1,h2,h3{margin:.2rem 0}
+  .row{display:flex;gap:16px}
+  .col{flex:1}
+  .meta,.items,.totals{margin-bottom:16px}
+  .card{border:1px solid #ddd;border-radius:8px;padding:12px}
+  .item{display:flex;justify-content:space-between;border-top:1px dashed #ddd;padding:8px 0}
+  .item:first-child{border-top:0}
+  .muted{color:#666;font-size:12px}
+  .totals .t{display:flex;justify-content:space-between;margin-top:6px}
+  .bold{font-weight:700}
+  .green{color:#116149}
+  .orange{color:#b45309}
+  @media print{
+    @page{size:auto;margin:10mm}
+    a,button{display:none!important}
+    body{margin:0}
+    .card{border:0;padding:0}
+    .item{border-color:#eee}
+  }
+</style>
+</head>
+<body>
+  <h2>Invoice #<%= invoice.invoiceNumber %></h2>
+  <div class="meta row">
+    <div class="col card">
+      <div><b>Branch:</b> <%= invoice.cabang?.name || '-' %> (<%= (invoice.cabang?.code || '-').toUpperCase() %>)</div>
+      <div><b>Alamat:</b> <%= invoice.cabang?.address || '-' %></div>
+      <div><b>Tanggal:</b> <%= new Date(invoice.date).toLocaleString('id-ID', { timeZone:'Asia/Jakarta' }) %></div>
+    </div>
+    <div class="col card">
+      <div><b>Customer:</b> <%= invoice.customer?.name || '-' %></div>
+      <div><b>Phone:</b> <%= invoice.customer?.phone || '-' %></div>
+      <div><b>Price Type:</b> <%= invoice.priceType || '-' %></div>
+      <div><b>Payment:</b> <%= invoice.paymentMethod || '-' %></div>
+    </div>
+  </div>
+
+  <div class="items card">
+    <h3>Items</h3>
+    <% if (Object.keys(invoice.items || {}).length === 0) { %>
+      <div class="muted">No items</div>
+    <% } else { 
+         Object.keys(invoice.items).forEach(k=>{
+           const it = invoice.items[k] || {};
+           const qty = Number(it.quantity||0);
+           const price = Number(it.price||0);
+           const addons = Array.isArray(it.addons) ? it.addons : [];
+    %>
+      <div class="item">
+        <div>
+          <div class="bold"><%= it.name || '-' %> <span class="muted">× <%= qty %></span></div>
+          <% if (addons.length) { %>
+            <div class="muted">Addons: <%= addons.join(', ') %></div>
+          <% } %>
+          <% if (it.note) { %>
+            <div class="muted">Note: <%= it.note %></div>
+          <% } %>
+        </div>
+        <div>Rp <%= price.toLocaleString('id-ID') %></div>
+      </div>
+    <% }) } %>
+  </div>
+
+  <% const _after  = Number(invoice.total || 0);
+     const _disc   = Number(invoice.discount || 0);
+     const _before = _after + _disc; %>
+
+  <div class="totals card">
+    <div class="t"><span>Subtotal (Before)</span><span class="bold">Rp <%= _before.toLocaleString('id-ID') %></span></div>
+    <div class="t"><span>Diskon Manual</span><span class="bold orange">Rp <%= _disc.toLocaleString('id-ID') %></span></div>
+    <div class="t"><span>Total (After)</span><span class="bold green">Rp <%= _after.toLocaleString('id-ID') %></span></div>
+  </div>
+</body>
+</html>
+        `;
+
+        const w = window.open('', '_blank', 'width=900,height=900');
+        w.document.open();
+        w.document.write(content);
+        w.document.close();
+        w.focus();
+        w.print();
+        // Optional: close automatically after print
+        w.onafterprint = () => w.close();
+      }
+    </script>
+  </div>
+</div>

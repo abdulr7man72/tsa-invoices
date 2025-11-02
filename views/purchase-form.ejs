@@ -1,0 +1,88 @@
+<!-- عنوان أعلى الصفحة -->
+<h2 class="text-xl font-bold mb-3">
+  Purchases — <span class="uppercase text-emerald-700"><%= branch || 'ALL' %></span>
+</h2>
+
+<form action="/purchases<%= branch ? '/' + branch : '' %>" method="POST" class="grid sm:grid-cols-2 gap-4 bg-white border rounded-2xl p-4">
+  <!-- التاريخ والوقت (أسهل طريقة) -->
+  <div>
+    <label class="text-sm text-slate-600">Tanggal & Waktu</label>
+    <input type="datetime-local" id="date" name="date" class="mt-1 w-full rounded-xl border px-3 py-2">
+  </div>
+  <div>
+  <label class="text-sm text-slate-600">Kategori</label>
+  <select name="category" class="mt-1 w-full rounded-xl border px-3 py-2" required>
+    <option value="">Pilih kategori</option>
+    <option value="bahan baku">Bahan Baku</option>
+    <option value="token listrik">Token Listrik</option>
+    <option value="gaji">Gaji</option>
+    <option value="sewa">Sewa</option>
+    <option value="alat">Alat</option>
+    <option value="operasional">Operasional</option>
+    <option value="rugian">Rugian</option>
+    <option value="lainnya">Lainnya</option>
+  </select>
+</div>
+
+
+  <script>
+    // ضبط الآن تلقائياً محلياً
+    (function(){
+      const input = document.getElementById('date');
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      input.value = now.toISOString().slice(0,16);
+    })();
+  </script>
+
+  <!-- الفرع -->
+<!-- عرض اسم الفرع -->
+
+
+
+
+<div>
+  <label class="text-sm text-slate-600">Nama Barang</label>
+  <input type="text" name="item" value="<%= typeof item !== 'undefined' ? item : '' %>"
+         placeholder="Contoh: Tomat / Ayam"
+         class="mt-1 w-full rounded-xl border px-3 py-2">
+</div>
+
+
+  <div>
+    <label class="text-sm text-slate-600">Jumlah</label>
+    <input type="number" name="quantity" min="0" step="1" placeholder="1" class="mt-1 w-full rounded-xl border px-3 py-2">
+  </div>
+
+  <div>
+    <label class="text-sm text-slate-600">Harga (Rp)</label>
+    <input type="number" name="price" min="0" step="1" placeholder="0" class="mt-1 w-full rounded-xl border px-3 py-2">
+  </div>
+
+  <div>
+    <label class="text-sm text-slate-600">Metode Pembayaran</label>
+    <select name="payment" class="mt-1 w-full rounded-xl border px-3 py-2">
+      <option value="">Pilih metode</option>
+      <option value="cash">Cash</option>
+      <option value="transfer">Transfer</option>
+      <option value="jago">Jago</option>
+      <option value="qris">QRIS</option>
+      <option value="shopee">Shopee</option>
+      <option value="tokopedia">Tokopedia</option>
+    </select>
+  </div>
+  <div>
+
+</div>
+
+
+  <div class="sm:col-span-2">
+    <label class="text-sm text-slate-600">Catatan</label>
+    <textarea name="note" rows="2" class="mt-1 w-full rounded-xl border px-3 py-2" placeholder="Opsional"></textarea>
+  </div>
+
+  <div class="sm:col-span-2 flex justify-end gap-2">
+    <a href="/" class="px-4 py-2 rounded-xl border">Batal</a>
+    <button class="px-4 py-2 rounded-xl bg-slate-900 text-white">Simpan</button>
+  </div>
+</form>

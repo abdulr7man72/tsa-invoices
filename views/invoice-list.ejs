@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title %></title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-slate-100 text-slate-800">
+  <div class="max-w-7xl mx-auto p-4">
+
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4">
+      <h1 class="text-2xl font-bold">Sales <span id="branchTitle"><%= branch ? ('- ' + branch.toUpperCase()) : '' %></span></h1>
+    </div>
+
+    <!-- Filters -->
+    <form method="GET" action="/invoices<%= branch ? '/' + branch : '' %>" class="bg-white border rounded-xl p-3 mb-4 shadow-sm">
+      <div class="flex flex-wrap items-end gap-3">
+        <!-- Date Range -->
+        <div class="flex items-center gap-2">
+          <div>
+            <label class="block text-xs text-slate-500">From</label>
+            <input type="date" name="from" value="<%= from || '' %>" class="px-3 py-2 border rounded-lg text-sm">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500">To</label>
+            <input type="date" name="to" value="<%= to || '' %>" class="px-3 py-2 border rounded-lg text-sm">
+          </div>
+          <input type="hidden" name="range" id="rangeField" value="<%= range || 'month' %>">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="setRange('today')"     class="px-3 py-1.5 rounded-lg border text-xs <%= range==='today'?'bg-slate-900 text-white border-slate-900':'' %>">Today</button>
+            <button type="button" onclick="setRange('yesterday')" class="px-3 py-1.5 rounded-lg border text-xs <%= range==='yesterday'?'bg-slate-900 text-white border-slate-900':'' %>">Yesterday</button>
+            <button type="button" onclick="setRange('week')"      class="px-3 py-1.5 rounded-lg border text-xs <%= range==='week'?'bg-slate-900 text-white border-slate-900':'' %>">This Week</button>
+            <button type="button" onclick="setRange('month')"     class="px-3 py-1.5 rounded-lg border text-xs <%= range==='month'?'bg-slate-900 text-white border-slate-900':'' %>">This Month</button>
+            <button type="button" onclick="setRange('custom')"    class="px-3 py-1.5 rounded-lg border text-xs <%= range==='custom'?'bg-slate-900 text-white border-slate-900':'' %>">Custom</button>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="ml-auto flex items-center gap-2">
+          <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm">Apply</button>
+          <a href="/invoices<%= branch ? '/' + branch : '' %>?clear=1" class="px-4 py-2 rounded-lg border text-sm">Clear</a>
+        </div>
+      </div>
+
+      <!-- Branch selector (ONLY when ALL) -->
+      <% if (!branch) { %>
+      <div class="mt-3 flex items-center gap-2">
+        <label class="block text-xs text-slate-500">Branch</label>
+        <select id="branchSelect" class="px-3 py-2 border rounded-lg text-sm uppercase">
+          <option value="">ALL</option>
+          <option value="bgr01">BGR01</option>
+          <option value="spl01">SPL01</option>
+        </select>
+      </div>
+      <% } %>
+    </form>
+
+    <script>
+      // Keep date-range behavior
+      function setRange(val){
+        document.getElementById('rangeField').value = val;
+        if(val !== 'custom'){
+          const f = document.querySelector('form[action^="/invoices"]');
+          if(f){ f.querySelector('input[name="from"]').value=''; f.querySelector('input[name="to"]').value=''; }
+          f && f.submit();
+        }
+      }
+      document.addEventListener('change', function(e){
+        if(e.target && (e.target.name==='from' || e.target.name==='to')){
+          document.getElementById('rangeField').value = 'custom';
+        }
+      });
+    </script>
+
+    <!-- Totals -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+      <div class="bg-white border rounded-xl p-3 text-center shadow-sm">
+        <p class="text-slate-500 text-sm">Total After Discount</p>
+        <p class="text-lg font-semibold text-green-700">Rp <span id="totAfterVal"><%= totalAfter.toLocaleString('id-ID') %></span></p>
+      </div>
+      <div class="bg-white border rounded-xl p-3 text-center shadow-sm">
+        <p class="text-slate-500 text-sm">App Discount (20%)</p>
+        <p class="text-lg font-semibold text-orange-600">Rp <span id="appDiscVal"><%= appDiscount.toLocaleString('id-ID') %></span></p>
+      </div>
+      <div class="bg-white border rounded-xl p-3 text-center shadow-sm">
+        <p class="text-slate-500 text-sm">Manual Discount</p>
+        <p class="text-lg font-semibold text-orange-600">Rp <span id="manualDiscVal"><%= manualDiscount.toLocaleString('id-ID') %></span></p>
+      </div>
+    </div>
+
+<!-- Payment Cards (marketplaces + in-store, with proper links) -->
+<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 mb-4">
+  <% 
+    const base = `/invoices${branch ? '/' + branch : ''}`;
+
+    function mkUrl(params){
+      const q = new URLSearchParams();
+      if (from)  q.set('from', from);
+      if (to)    q.set('to', to);
+      if (range) q.set('range', range);
+
+      if (params.priceType)     q.set('priceType', params.priceType);
+      if (params.paymentMethod) q.set('paymentMethod', params.paymentMethod);
+
+      return `${base}?${q.toString()}`;
+    }
+  %>
+
+  <% (paymentCards || []).forEach(card => { 
+       // card = { key, label, type, total, count }
+       // type: "marketplace" => goFood/grabFood/shopeeFood
+       // type: "instore"     => cash/qris/bank-transfer
+       let href = '#';
+
+       if (card.type === 'marketplace') {
+         // أمثلة: goFood/grabFood/shopeeFood
+         // نرسل priceType فقط
+         href = mkUrl({ priceType: card.key });
+       } else {
+         // in-store: لازم نضيف priceType=inStore + paymentMethod
+         // أمثلة: cash / qris / bank-transfer
+         href = mkUrl({ priceType: 'inStore', paymentMethod: card.key });
+       }
+  %>
+    <a href="<%= href %>" class="border rounded-lg bg-white p-3 hover:shadow-md transition text-center">
+      <div class="font-semibold capitalize"><%= card.label %></div>
+      <div class="text-green-700 font-bold text-sm">Rp <%= (card.total || 0).toLocaleString('id-ID') %></div>
+      <div class="text-xs text-slate-500"><%= card.count %>x</div>
+    </a>
+  <% }) %>
+</div>
+
+
+    <!-- Table -->
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-sm text-slate-700 border rounded-lg">
+        <thead class="bg-slate-50 border-b">
+          <tr>
+            <th class="py-2 px-3 text-left">Date & Time</th>
+            <th class="py-2 px-3 text-left">Invoice #</th>
+            <th class="py-2 px-3 text-left">Customer</th>
+            <th class="py-2 px-3 text-left">Payment</th>
+            <th class="py-2 px-3 text-right">Discount</th>
+            <th class="py-2 px-3 text-right">App Fee</th>
+            <th class="py-2 px-3 text-right">Total After</th>
+            <th class="py-2 px-3 text-center">Branch</th>
+            <th class="py-2 px-3 text-center">Action</th>
+          </tr>
+        </thead>
+
+        <tbody id="invTbody">
+          <% if (!invoices || invoices.length === 0) { %>
+            <tr><td colspan="9" class="py-6 text-center text-slate-500">No invoices for this filter.</td></tr>
+          <% } else { %>
+            <% invoices.forEach(inv => { 
+              const dateVal   = inv.date ? new Date(inv.date) : null;
+              const priceType = (inv.priceType || '').trim();
+              const payment   = (inv.paymentMethod || '').trim();
+              const bcode     = ((inv.cabang && inv.cabang.code) ? inv.cabang.code : '').toLowerCase();
+              let paymentDisplay = '';
+              if ((priceType || '').toLowerCase() === 'instore' && payment) {
+                paymentDisplay = `${priceType} - ${payment}`;
+              } else if (priceType) {
+                paymentDisplay = priceType;
+              } else {
+                paymentDisplay = payment || '-';
+              }
+            %>
+              <tr id="row-<%= inv._id %>" class="border-b hover:bg-slate-50"
+                  data-branch="<%= bcode %>"
+                  data-total="<%= Number(inv.total || 0) %>"
+                  data-discount="<%= Number(inv.discount || 0) %>"
+                  data-appfee="<%= Number(inv.appFee || 0) %>">
+                <td class="py-2 px-3"><%= dateVal ? dateVal.toLocaleString('id-ID', { day:'2-digit', month:'short', year:'2-digit', hour:'2-digit', minute:'2-digit' }) : '-' %></td>
+                <td class="py-2 px-3 font-semibold">#<%= inv.invoiceNumber %></td>
+                <td class="py-2 px-3"><%= (inv.customer && inv.customer.name) ? inv.customer.name : '-' %></td>
+                <td class="py-2 px-3 capitalize"><%= paymentDisplay %></td>
+                <td class="py-2 px-3 text-right text-orange-600 font-semibold">Rp <%= (+inv.discount || 0).toLocaleString('id-ID') %></td>
+                <td class="py-2 px-3 text-right text-rose-600 font-semibold">Rp <%= (+inv.appFee || 0).toLocaleString('id-ID') %></td>
+                <td class="py-2 px-3 text-right text-green-700 font-semibold">Rp <%= (+inv.total || 0).toLocaleString('id-ID') %></td>
+                <td class="py-2 px-3 text-center uppercase"><%= (inv.cabang && inv.cabang.code) ? inv.cabang.code : '-' %></td>
+                <td class="py-2 px-3 text-center">
+                  <button onclick="deleteInvoice('<%= inv._id %>')" class="bg-red-600 text-white px-3 py-1 rounded-lg text-xs hover:bg-red-700 transition">Delete</button>
+                </td>
+              </tr>
+            <% }) %>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- Modal -->
+  <div id="modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+    <div class="bg-white w-11/12 max-w-lg rounded-xl p-5 shadow-lg relative">
+      <button onclick="closeModal()" class="absolute top-2 right-3 text-xl">✕</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <script>
+    function showDetails(id) {
+      const inv = <%- JSON.stringify(invoices) %>.find(i => i._id === id);
+      if (!inv) return;
+
+      let html = `
+        <h2 class="text-lg font-bold mb-2">Invoice #${inv.invoiceNumber}</h2>
+        <p><b>Date:</b> ${new Date(inv.date).toLocaleString('id-ID')}</p>
+        <p><b>Customer:</b> ${inv.customer?.name || '-'} (${inv.customer?.phone || '-'})</p>
+        <p><b>Payment:</b> ${inv.paymentMethod || '-'}</p>
+        <p><b>Price Type:</b> ${inv.priceType || '-'}</p>
+        <hr class="my-2">
+        <pre class="bg-slate-100 rounded-lg p-2 text-xs overflow-x-auto">${JSON.stringify(inv.items, null, 2)}</pre>
+        <hr class="my-2">
+        <p><b>Discount:</b> Rp ${(inv.discount || 0).toLocaleString('id-ID')}</p>
+        <p><b>Total:</b> Rp ${(inv.total || 0).toLocaleString('id-ID')}</p>
+      `;
+
+      document.getElementById('modalContent').innerHTML = html;
+      document.getElementById('modal').classList.remove('hidden');
+      document.getElementById('modal').classList.add('flex');
+    }
+
+    function closeModal() {
+      document.getElementById('modal').classList.add('hidden');
+    }
+  </script>
+
+  <script>
+    async function deleteInvoice(id) {
+      if (!confirm('هل أنت متأكد من حذف هذه الفاتورة؟')) return;
+      try {
+        const res = await fetch(`/invoices/delete/${id}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+          document.getElementById(`row-${id}`)?.remove();
+          alert('✅ تم حذف الفاتورة بنجاح');
+        } else {
+          alert('❌ فشل حذف الفاتورة');
+        }
+      } catch (err) {
+        console.error(err);
+        alert('⚠️ حدث خطأ أثناء الحذف');
+      }
+    }
+  </script>
+
+  <!-- Branch local filter (ONLY when ALL) -->
+  <% if (!branch) { %>
+  <script>
+    (function(){
+      const STORAGE_KEY = 'invoices.branchFilter';
+      const sel    = document.getElementById('branchSelect');
+      const tbody  = document.getElementById('invTbody');
+      const rows   = Array.from(tbody ? tbody.querySelectorAll('tr[data-branch]') : []);
+      const title  = document.getElementById('branchTitle');
+      const totEl  = document.getElementById('totAfterVal');
+      const appEl  = document.getElementById('appDiscVal');
+      const manEl  = document.getElementById('manualDiscVal');
+
+      // احفظ الاختيار قبل إرسال الفورم وأزرار الرينج
+      const form = document.querySelector('form[action^="/invoices"]');
+      const rangeBtns = document.querySelectorAll('button[onclick^="setRange"]');
+      if (form){
+        form.addEventListener('submit', () => {
+          localStorage.setItem(STORAGE_KEY, (sel?.value || '').trim().toLowerCase());
+        });
+      }
+      rangeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          localStorage.setItem(STORAGE_KEY, (sel?.value || '').trim().toLowerCase());
+        });
+      });
+
+      function sanitize(v){
+        v = (v || '').trim().toLowerCase();
+        return (v==='bgr01'||v==='spl01') ? v : '';
+      }
+
+      function apply(vRaw){
+        const v = sanitize(vRaw);
+        let sumTot=0, sumApp=0, sumMan=0, visible=0;
+
+        rows.forEach(r=>{
+          const b = sanitize(r.getAttribute('data-branch'));
+          const show = !v || b===v;
+          r.style.display = show ? '' : 'none';
+          if (show){
+            sumTot += Number(r.getAttribute('data-total')    || 0);
+            sumApp += Number(r.getAttribute('data-appfee')   || 0);
+            sumMan += Number(r.getAttribute('data-discount') || 0);
+            visible++;
+          }
+        });
+
+        if (title) title.textContent = v ? ('- ' + v.toUpperCase()) : '';
+        if (totEl) totEl.textContent = sumTot.toLocaleString('id-ID');
+        if (appEl) appEl.textContent = sumApp.toLocaleString('id-ID');
+        if (manEl) manEl.textContent = sumMan.toLocaleString('id-ID');
+      }
+
+      // استرجاع الاختيار وتطبيقه
+      const saved = sanitize(localStorage.getItem(STORAGE_KEY));
+      if (sel) sel.value = saved;
+      apply(saved);
+
+      // عند تغيير الاختيار
+      if (sel){
+        sel.addEventListener('change', ()=>{
+          const v = sanitize(sel.value);
+          localStorage.setItem(STORAGE_KEY, v);
+          apply(v);
+        });
+      }
+    })();
+  </script>
+  <% } %>
+
+</body>
+</html>

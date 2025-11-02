@@ -1,0 +1,36 @@
+<h1 class="text-xl font-bold mb-4">Produk</h1>
+
+<div class="bg-white p-4 rounded-xl border">
+  <% if (!products || products.length === 0) { %>
+    <p class="text-slate-600">Belum ada produk. Tambah faktur dulu.</p>
+  <% } else { %>
+    <table class="w-full text-sm table-auto">
+      <thead>
+        <tr class="border-b bg-slate-50">
+          <th class="text-left p-2">Produk</th>
+          <th class="text-right p-2">Terakhir Harga</th>
+          <th class="text-left p-2">Terakhir Tanggal</th>
+          <th class="text-center p-2">Jumlah Faktur</th>
+          <th class="text-center p-2">Aksi Cepat</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% products.forEach(pr => { %>
+          <tr class="border-b hover:bg-slate-50">
+            <td class="p-2"><%= pr.item %></td>
+            <td class="p-2 text-right">Rp <%= (pr.lastPrice || 0).toLocaleString('id-ID') %></td>
+            <td class="p-2"><%= pr.lastDate ? new Date(pr.lastDate).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', hour12:false }) : '-' %></td>
+            <td class="p-2 text-center"><%= pr.count %></td>
+            <td class="p-2 text-center">
+              <!-- أزرار تفتح فورم فاتورة جديدة مُعبّأة بالمنتج -->
+              <a class="px-2 py-1 rounded bg-slate-900 text-white"
+                 href="/purchases/new/bgr01?item=<%= encodeURIComponent(pr.item) %>">+ BGR01</a>
+              <a class="px-2 py-1 rounded border"
+                 href="/purchases/new/spl01?item=<%= encodeURIComponent(pr.item) %>">+ SPL01</a>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+</div>
