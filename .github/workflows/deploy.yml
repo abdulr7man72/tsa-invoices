@@ -3,7 +3,7 @@
 name: Deploy
 on:
   push:
-    branches: [main]
+    branches: [main, kasir]
   workflow_dispatch:
 jobs:
   deploy:
