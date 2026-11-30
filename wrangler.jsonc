@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "shawarma-kasir",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "shawarma-kasir-db",
+      "database_id": "54ffe57c-e4e5-4751-ba7e-4faec8946dad",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "routes": [
+    { "pattern": "kasir.sajow.site", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+}

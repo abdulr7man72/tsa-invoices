@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kasir The Shawarma</title>
+<meta name="theme-color" content="#c8321f">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main id="kasir">
+ <section class="menu">
+  <div class="tools" id="tabs"></div>
+  <div class="grid" id="grid"></div>
+ </section>
+ <aside id="bill">
+  <div class="bh">
+   <button class="ib" id="hide" aria-label="Tutup" style="display:none"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+   <button class="chbtn" id="chbtn"><span id="chname">Local</span><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+   <button class="ib st" id="sync" aria-label="Status sinkron" data-st="ok"><svg class="i" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/></svg><b></b></button>
+   <button class="ib st" id="prbtn" aria-label="Printer" data-st="off"><svg class="i" viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg></button>
+   <button class="ib" id="clr" aria-label="Kosongkan"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+   <div class="pop" id="chpop"></div>
+  </div>
+  <div class="editbar" id="editbar" hidden><span id="edittxt"></span><button id="editcancel">Batal edit</button></div>
+  <div class="lines" id="lines"></div>
+  <div class="foot">
+   <div class="row"><span class="mut">Subtotal <span id="sub">Rp0</span></span><span><span class="v" id="gd" style="color:var(--ok);font-size:14px"></span> <button class="dbtn" id="gdisc">+ Diskon</button></span></div>
+   <div class="trow"><span class="total" id="tot">Rp0</span><button class="go" id="go" disabled>Order</button></div>
+  </div>
+ </aside>
+</main>
+<button class="bar" id="bar"><span id="barn">0 item</span><span id="bart">Rp0</span></button>
+
+<div class="sbk" id="sbk"></div>
+<nav id="side" hidden>
+ <div class="brand">The Shawarma<small>Bogor</small></div>
+ <button data-view="kasir" data-nav><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10M12 16v4"/></svg>Kasir</button>
+ <button data-view="penjualan" data-nav><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Penjualan Harian</button>
+ <button data-view="laporan" data-nav><svg class="i" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg>Laporan</button>
+ <button data-view="pengaturan" data-nav><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>Pengaturan</button>
+</nav>
+<section id="rep" hidden>
+ <div class="rtop" id="rtop"></div>
+ <h2 id="rtitle"></h2>
+ <div class="kpi" id="kpi"></div>
+ <div class="cards" id="cards"></div>
+ <p class="mut">Data tersimpan di server · offline tetap bisa jualan, faktur dikirim saat online.</p>
+</section>
+<section id="set" hidden>
+ <div class="stop"><button class="menub" data-menu aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1>Pengaturan</h1><span class="sp"></span><span id="setstat" class="mut"></span><button class="savebtn" id="setsave" disabled>Simpan</button></div>
+ <div class="sheet" id="sheet"></div>
+ <div class="stabs" id="stabs"></div>
+</section>
+<section id="pen" hidden>
+ <div class="hero"><div class="in">
+  <div class="rtop" id="prtop"></div>
+  <div class="rdays" id="pdays"></div>
+  <p class="rdate" id="pdate"></p>
+  <div class="rnet"><span>Bersih</span><b id="pnet">Rp0</b><small id="psub"></small></div>
+ </div></div>
+ <div class="in">
+  <div class="kpi" id="pkpi"></div>
+  <h2 class="sh">Sumber penjualan <small class="mut">· ketuk kartu untuk melihat faktur</small></h2>
+  <div class="filters" id="pfilters"></div>
+  <p class="mut">Data tersimpan di server · offline tetap bisa jualan, faktur dikirim saat online.</p>
+ </div>
+</section>
+
+<dialog id="dl"><div class="dh"><h3 id="dlh"></h3><button class="x" data-close>×</button></div><div class="db" id="dlb"></div><div class="df"><button class="del" id="dldel">Hapus item</button><button class="pri" id="dlok">OK</button></div></dialog>
+<dialog id="dg"><div class="dh"><h3>Diskon total</h3><button class="x" data-close>×</button></div><div class="db" id="dgb"></div><div class="df"><button id="dgclr">Hapus diskon</button><button class="pri" id="dgok">OK</button></div></dialog>
+<dialog id="dpay"><div class="dh"><h3>Pembayaran</h3><button class="x" data-close>×</button></div><div class="db" id="payb"></div><div class="df"><button data-close>Batal</button><button class="pri" id="payok">Konfirmasi</button></div></dialog>
+<dialog id="dr"><div class="dh"><h3>Struk</h3><button class="x" data-close>×</button></div><div class="db"><div class="chips" id="paper"></div><div class="rcpt" id="rcpt"></div></div><div class="df"><button id="copy">Salin</button><button id="rpdf">PDF</button><button class="pri" id="prt">Cetak struk</button></div></dialog>
+<dialog id="dprn"><div class="dh"><h3>Printer Bluetooth</h3><button class="x" data-close>×</button></div><div class="db" id="prnb"></div><div class="df" id="prnf"></div></dialog>
+<dialog id="dd"><div class="dh"><h3>Pilih tanggal</h3><button class="x" data-close>×</button></div><div class="db" id="calb"></div></dialog>
+<dialog id="dinv"><div class="dh"><div class="ivh" id="ivh"></div><button class="x" data-close>×</button></div><div class="db"><div class="inv" id="ivl"></div></div></dialog>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
+<script src="/app.js" defer></script>
+</body>
+</html>
