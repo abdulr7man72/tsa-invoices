@@ -50,7 +50,13 @@ const renderCur=()=>S.view==='penjualan'?renderPen():S.view==='laporan'?renderRe
 
 /* ---------- KASIR ---------- */
 const closeSide=()=>{$('side').classList.remove('open');$('sbk').classList.remove('on')};
-function setView(v){if(v!=='kasir')S.back=v;S.view=v;$('kasir').hidden=v!=='kasir';$('bar').style.visibility=v==='kasir'?'':'hidden';$('rep').hidden=v!=='laporan';$('pen').hidden=v!=='penjualan';$('set').hidden=v!=='pengaturan';$('side').hidden=v==='kasir';document.body.classList.toggle('hasside',v!=='kasir');closeSide();document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.view===v?'page':'false'));if(v==='kasir')renderStatic();else if(v==='pengaturan')openSettings();else{renderCur();ensureDay(R.day)}window.scrollTo(0,0);try{history.replaceState(null,'','#'+v)}catch(e){}}
+let sideT=null;
+function sideShow(on){
+ const sd=$('side'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;clearTimeout(sideT);
+ if(on){if(sd.hidden){sd.hidden=false;void sd.offsetWidth}sd.classList.add('in');document.body.classList.add('hasside')}
+ else{if(sd.hidden)return;sd.classList.remove('in');document.body.classList.remove('hasside');sideT=setTimeout(()=>{if(!sd.classList.contains('in'))sd.hidden=true},reduce?0:380)}
+}
+function setView(v){if(v!=='kasir')S.back=v;S.view=v;$('kasir').hidden=v!=='kasir';$('bar').style.visibility=v==='kasir'?'':'hidden';$('rep').hidden=v!=='laporan';$('pen').hidden=v!=='penjualan';$('set').hidden=v!=='pengaturan';sideShow(v!=='kasir');closeSide();document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.view===v?'page':'false'));if(v==='kasir')renderStatic();else if(v==='pengaturan')openSettings();else{renderCur();v==='penjualan'?ensureRange(PJ.from,PJ.to):ensureDay(R.day)}window.scrollTo(0,0);try{history.replaceState(null,'','#'+v)}catch(e){}}
 function renderStatic(){
  document.documentElement.style.setProperty('--ch',chObj().c);
  $('chname').textContent=chObj().n;
@@ -196,8 +202,9 @@ const pmOf=o=>o.ch==='local'?(PAY[o.pm]?o.pm:(PMK[o.pay]||'cash')):o.ch;
 const match=(o,f)=>!f||f==='all'||(f==='local'&&o.ch==='local')||(f.startsWith('local:')&&o.ch==='local'&&pmOf(o)===f.slice(6))||o.ch===f;
 const fName=f=>f==='all'?'Semua faktur':f==='local'?'Local':f.startsWith('local:')?'Local · '+PAY[f.slice(6)]:chObj(f).n;
 const discOf=o=>(o.ga||0)+o.lines.reduce((a,l)=>a+(l.da||0),0);
+const inR=(d,r)=>typeof r==='string'?d===r:d>=r.from&&d<=r.to;
 function stats(day,f){
- const os=orders.map((o,i)=>({o,i})).filter(x=>x.o.day===day&&match(x.o,f)).sort((a,b)=>a.o.ts-b.o.ts),ok=os.filter(x=>!x.o.void).map(x=>x.o),vd=os.filter(x=>x.o.void).map(x=>x.o);
+ const os=orders.map((o,i)=>({o,i})).filter(x=>inR(x.o.day,day)&&match(x.o,f)).sort((a,b)=>a.o.ts-b.o.ts),ok=os.filter(x=>!x.o.void).map(x=>x.o),vd=os.filter(x=>x.o.void).map(x=>x.o);
  const s={os,ok,vd,omzet:0,gross:0,di:0,dg:0,items:0,ch:{},pay:{},cat:{},item:{},add:{},hour:{}};
  CH.forEach(c=>s.ch[c.k]={n:0,v:0});
  ok.forEach(o=>{
@@ -213,55 +220,88 @@ function stats(day,f){
   })});
  return s;
 }
-const agg=(day,f)=>{const ok=orders.filter(o=>o.day===day&&!o.void&&match(o,f));return{n:ok.length,v:ok.reduce((a,o)=>a+o.total,0)}};
+const agg=(day,f)=>{const ok=orders.filter(o=>inR(o.day,day)&&!o.void&&match(o,f));return{n:ok.length,v:ok.reduce((a,o)=>a+o.total,0)}};
 const ICON={back:'<path d="M15 18l-6-6 6-6"/>',pdf:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'};
 const ic=k=>`<svg class="i" viewBox="0 0 24 24">${ICON[k]}</svg>`;
-const SRC=[{k:'all',n:'Semua sumber',c:'#231a14',cls:'all'},{k:'gofood',n:'GoFood',c:'#00880d'},{k:'grab',n:'GrabFood',c:'#00a35c'},{k:'shopee',n:'ShopeeFood',c:'#ee4d2d'},{k:'local:qris',n:'QRIS',c:'#6d3fc0'},{k:'local:cash',n:'Tunai',c:'#c8321f',cls:'nomob'},{k:'local:tf',n:'Transfer',c:'#1f5fa8',cls:'nomob'}];
+const SRC=[{k:'all',n:'Semua sumber',c:'#231a14'},{k:'gofood',n:'GoFood',c:'#00880d'},{k:'grab',n:'GrabFood',c:'#00a35c'},{k:'shopee',n:'ShopeeFood',c:'#ee4d2d'},{k:'local:qris',n:'QRIS',c:'#6d3fc0'},{k:'local:cash',n:'Tunai',c:'#c8321f'},{k:'local:tf',n:'Transfer',c:'#1f5fa8'}];
 const srcOf=f=>SRC.find(x=>x.k===f)||{n:fName(f),c:'#231a14'};
+/* Penjualan Harian: rentang tanggal (1 klik = satu hari, 2 klik = rentang, klik ke-3 = mulai lagi) */
+const PJ={from:today(),to:today(),stage:2,anchor:null,f:'all',open:new Set(),cy:0,cm:0,detail:false};
+{const n=new Date();PJ.cy=n.getFullYear();PJ.cm=n.getMonth()}
+const MONS=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const shortDay=k=>{const [y,m,d]=k.split('-').map(Number);return `${d} ${MONS[m-1]}`};
+const rangeTxt=()=>PJ.from===PJ.to?fmtDay(PJ.from):`${shortDay(PJ.from)} – ${shortDay(PJ.to)} ${PJ.to.slice(0,4)}`;
+const rangeDays=()=>Math.round((new Date(PJ.to)-new Date(PJ.from))/864e5)+1;
+const short=v=>v>=1e6?(v/1e6).toFixed(1).replace('.',',')+'jt':v>=1e3?Math.round(v/1e3)+'rb':String(v);
 function renderPen(){
- const days=[0,1,2,3,4,5].map(n=>dk(dayShift(n)));
- const lbl=(k,i)=>i===0?'Hari ini':i===1?'Kemarin':String(+k.slice(8));
- const custom=!days.includes(R.day);
- $('prtop').innerHTML=`<button class="hbtn menub" data-menu aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1>Penjualan Harian</h1><button class="hbtn solid" data-pdf>${ic('pdf')}PDF</button>`;
- $('pdays').innerHTML=days.map((k,i)=>`<button class="dchip" data-day="${k}" aria-pressed="${R.day===k}">${lbl(k,i)}</button>`).join('')+`<button class="dchip cal" data-pick aria-pressed="${custom}">${ic('cal')}${custom?R.day.split('-').reverse().join('/'):'Pilih tanggal'}</button>`;
- const s=stats(R.day,'all');
- $('pdate').textContent=fmtDay(R.day);
- $('pnet').textContent=rp(s.omzet);
- $('psub').textContent=`${s.ok.length} faktur · ${s.items} item`;
- $('pkpi').innerHTML=[['Pendapatan',rp(s.gross),'Sebelum diskon'],['Diskon',rp(s.di+s.dg),`Item ${rp(s.di)} · Total ${rp(s.dg)}`],['Jumlah faktur',s.ok.length,s.vd.length?`${s.vd.length} dibatalkan`:'Tidak ada pembatalan'],['Bersih',rp(s.omzet),s.ok.length?`Rata-rata ${rp(s.omzet/s.ok.length)}`:'—',1]].map(([a,b,c,h])=>`<div class="k ${h?'hi':''}"><span>${a}</span><b>${b}</b><small>${c}</small></div>`).join('');
- const A=agg(R.day,'all');
- $('pfilters').innerHTML=SRC.map(x=>{const g=agg(R.day,x.k);return `<button class="fc ${x.cls||''}" data-src="${x.k}" style="--c:${x.c}"><span class="fh"><span class="dot" style="background:${x.c}"></span>${x.n}<svg class="i go-i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></span><b>${rp(g.v)}</b><small>${g.n} faktur${A.v&&x.k!=='all'?` · ${Math.round(g.v/A.v*100)}%`:''}</small></button>`}).join('');
+ $('pivh').dataset.f=PJ.f;
+ renderPCal();renderPSum();renderPSrc();renderPInv();
+ $('pen').classList.toggle('detail',PJ.detail);
 }
-function openInv(f){R.f=f;renderInv();$('dinv').showModal()}
-function renderInv(){
- const f=R.f,x=srcOf(f),s=stats(R.day,f);
- $('ivh').innerHTML=`<span class="fh"><span class="dot" style="background:${x.c}"></span>${x.n} · ${R.day.split('-').reverse().join('/')}</span><b>${rp(s.omzet)}</b><small class="mut">${s.ok.length} faktur${s.vd.length?` · ${s.vd.length} dibatalkan`:''}${s.di+s.dg?` · diskon ${rp(s.di+s.dg)}`:''}</small><button class="ivpdf" data-ipdf>${ic('pdf')}PDF</button>`;
- $('ivl').innerHTML=s.os.length?s.os.slice().reverse().map(({o,i})=>{const c=chObj(o.ch),d=discOf(o);
-  return `<article class="iv ${o.void?'void':''}"><header><b>#${esc(o.no)}</b><span class="tag" style="--c:${c.c}">${c.n}${o.ch==='local'?' · '+esc(o.pay):''}</span><time>${o.ts?hm(o.ts):esc(o.time)}</time></header><p>${o.lines.map(l=>`${l.q}× ${esc(l.n)}${l.add&&l.add.length?` <em>+${esc(l.add.join(', '))}</em>`:''}`).join('<br>')}</p><footer><span>${d?`<small class="ds">Diskon −${rp(d)}</small>`:''}${o.void?'<small class="vd">Dibatalkan</small>':o.edited?'<small class="mut">Diedit</small>':''}</span><b>${rp(o.total)}</b></footer><div class="acts"><button data-irc="${i}">Struk</button>${o.void?'':`<button data-ieo="${i}">Edit</button>`}<button data-ivoid="${i}">${o.void?'Pulihkan':'Batalkan'}</button></div></article>`}).join(''):`<div class="none">Belum ada faktur dari ${x.n} pada hari ini</div>`;
+function renderPCal(){
+ const first=new Date(PJ.cy,PJ.cm,1),dim=new Date(PJ.cy,PJ.cm+1,0).getDate(),lead=(first.getDay()+6)%7,td=today(),mk=`${PJ.cy}-${p2(PJ.cm+1)}`;
+ const sums={...(CSUM[mk]||{})},loc={};orders.forEach(o=>{if(!o.void&&o.day.startsWith(mk))loc[o.day]=(loc[o.day]||0)+o.total});for(const k in loc)sums[k]=Math.max(sums[k]||0,loc[k]);
+ if(!(mk in CSUM))loadSummary(mk);
+ const n=new Date(),atMax=PJ.cy>n.getFullYear()||(PJ.cy===n.getFullYear()&&PJ.cm>=n.getMonth());
+ let h=`<div class="pc-h"><button class="pc-nav" data-pcm="-1" aria-label="Bulan sebelumnya"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><b>${MON[PJ.cm]} ${PJ.cy}</b><button class="pc-nav" data-pcm="1" aria-label="Bulan berikutnya" ${atMax?'disabled':''}><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button></div><div class="pc-g">${['S','S','R','K','J','S','M'].map(d=>`<span class="wd">${d}</span>`).join('')}${'<span></span>'.repeat(lead)}`;
+ for(let d=1;d<=dim;d++){const k=`${mk}-${p2(d)}`,v=sums[k],inr=k>=PJ.from&&k<=PJ.to,cls=[k===td?'tod':'',inr?'inr':'',k===PJ.from?'rs':'',k===PJ.to?'re':'',PJ.stage===1&&k===PJ.anchor?'anc':''].join(' ');
+  h+=`<button class="pc-d ${cls}" data-pd="${k}" ${k>td?'disabled':''}><span>${d}</span><small>${v?short(v):''}</small></button>`}
+ h+=`</div><div class="pc-f"><span>${PJ.stage===1?'Pilih tanggal akhir untuk rentang':'Ketuk tanggal · ketuk lagi untuk rentang'}</span><button data-ptoday>Hari ini</button></div>`;
+ $('pcal').innerHTML=h;
 }
-$('dinv').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.irc)showReceipt(orders[+d.irc]);
- else if(d.ieo){$('dinv').close();loadForEdit(+d.ieo)}
- else if(d.ivoid){const o=orders[+d.ivoid];o.void=!o.void;dirty(o);renderInv();renderPen();toast(o.void?`#${o.no} dibatalkan`:`#${o.no} dipulihkan`)}
- else if('ipdf' in d)penPdf(R.f)};
+function renderPSum(){
+ const s=stats({from:PJ.from,to:PJ.to},'all');
+ $('psum').innerHTML=`<div class="ps-range">${rangeTxt()}${PJ.from!==PJ.to?` <small>· ${rangeDays()} hari</small>`:''}</div><div class="ps-net"><span>Bersih</span><b>${rp(s.omzet)}</b></div><div class="ps-mini"><div><span>Pendapatan</span><b>${rp(s.gross)}</b></div><div><span>Diskon</span><b class="neg">${s.di+s.dg?'−'+rp(s.di+s.dg):rp(0)}</b></div><div><span>Faktur</span><b>${s.ok.length}</b>${s.vd.length?`<small>${s.vd.length} batal</small>`:''}</div></div>`;
+}
+function renderPSrc(){
+ const A=agg({from:PJ.from,to:PJ.to},'all');
+ $('psrc').innerHTML=SRC.map(x=>{const g=agg({from:PJ.from,to:PJ.to},x.k),pct=A.v?Math.round(g.v/A.v*100):0;
+  return `<button class="sr ${x.k==='all'?'all':''}" data-src="${x.k}" aria-pressed="${PJ.f===x.k}" style="--c:${x.c}"><span class="dot" style="background:${x.c}"></span><span class="sn">${x.n}<small>${g.n} faktur${x.k!=='all'?` · ${pct}%`:''}</small></span><b>${rp(g.v)}</b>${x.k!=='all'?`<i style="width:${pct}%"></i>`:''}<svg class="i chev" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>`}).join('');
+}
+function renderPInv(){
+ const x=srcOf(PJ.f),s=stats({from:PJ.from,to:PJ.to},PJ.f),disc=s.di+s.dg;
+ $('pivh').innerHTML=`<button class="back" data-pback aria-label="Kembali"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><div class="ih-t"><span class="dot" style="background:${x.c}"></span><div><b>${x.n}</b><small>${rangeTxt()} · ${s.ok.length} faktur${s.vd.length?` · ${s.vd.length} batal`:''}</small></div></div><div class="ih-v"><b>${rp(s.omzet)}</b>${disc?`<small>diskon −${rp(disc)}</small>`:''}</div><button class="pdfb" data-pdf><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>PDF</button>`;
+ if(!s.os.length){$('pivl').innerHTML=`<div class="none">Belum ada faktur${PJ.f!=='all'?' dari '+x.n:''} pada ${PJ.from===PJ.to?'hari ini':'rentang ini'}</div>`;return}
+ const byDay={};s.os.forEach(e=>(byDay[e.o.day]=byDay[e.o.day]||[]).push(e));
+ const multi=Object.keys(byDay).length>1||PJ.from!==PJ.to;
+ $('pivl').innerHTML=Object.keys(byDay).sort().reverse().map(day=>{
+  const list=byDay[day].slice().reverse(),dt=list.filter(e=>!e.o.void).reduce((a,e)=>a+e.o.total,0);
+  return (multi?`<div class="dayh"><span>${fmtDay(day)}</span><b>${rp(dt)}</b></div>`:'')+list.map(({o,i})=>{
+   const c=chObj(o.ch),d=discOf(o),gross=o.lines.reduce((a,l)=>a+l.g,0),op=PJ.open.has(o.id);
+   return `<article class="ivr ${o.void?'void':''} ${op?'open':''}"><button class="ivr-h" data-iv="${esc(o.id)}" aria-expanded="${op}"><span class="no">#${esc(o.no)}</span><span class="meta"><time>${o.ts?hm(o.ts):esc(o.time)}</time><span class="tag" style="--c:${c.c}">${o.ch==='local'?esc(o.pay):c.n}</span>${o.void?'<span class="vd">Dibatalkan</span>':o.edited?'<span class="ed">Diedit</span>':''}</span><span class="amt">${d?`<s>${rp(gross)}</s><small class="neg">−${rp(d)}</small>`:''}<b>${rp(o.total)}</b></span><svg class="i chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>${op?`<div class="ivr-b"><table class="it">${o.lines.map(l=>`<tr><td class="q">${l.q}×</td><td>${esc(l.n)}${l.add&&l.add.length?`<em>+ ${esc(l.add.join(', '))}</em>`:''}${l.da?`<em class="neg">Diskon ${esc(l.dt)} −${rp(l.da)}</em>`:''}</td><td class="num">${rp(l.g-(l.da||0))}</td></tr>`).join('')}</table><div class="tt"><div><span>Subtotal</span><span>${rp(o.sub)}</span></div>${o.ga?`<div class="neg"><span>Diskon total ${esc(o.gt||'')}</span><span>−${rp(o.ga)}</span></div>`:''}<div class="grand"><span>Total</span><span>${rp(o.total)}</span></div>${o.cash?`<div class="mut"><span>Tunai · kembalian</span><span>${rp(o.cash)} · ${rp(o.cash-o.total)}</span></div>`:''}</div><div class="acts"><button data-rc="${i}">Struk</button>${o.void?'':`<button data-eo="${i}">Edit</button>`}<button data-void="${i}">${o.void?'Pulihkan':'Batalkan'}</button></div></div>`:''}</article>`}).join('')}).join('');
+}
+$('pen').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.pd){
+  const k=d.pd;
+  if(PJ.stage===1){PJ.from=k<PJ.anchor?k:PJ.anchor;PJ.to=k<PJ.anchor?PJ.anchor:k;PJ.stage=2;PJ.anchor=null}
+  else{PJ.from=PJ.to=k;PJ.anchor=k;PJ.stage=1}
+  renderPen();ensureRange(PJ.from,PJ.to);
+ }
+ else if(d.pcm){PJ.cm+=+d.pcm;if(PJ.cm<0){PJ.cm=11;PJ.cy--}if(PJ.cm>11){PJ.cm=0;PJ.cy++}renderPCal()}
+ else if('ptoday' in d){const n=new Date();PJ.from=PJ.to=today();PJ.stage=2;PJ.anchor=null;PJ.cy=n.getFullYear();PJ.cm=n.getMonth();renderPen();ensureRange(PJ.from,PJ.to)}
+ else if(d.src){PJ.f=d.src;PJ.detail=matchMedia('(max-width:760px)').matches;renderPen();if(PJ.detail)$('pright').scrollTop=0}
+ else if('pback' in d){PJ.detail=false;renderPen()}
+ else if(d.iv){PJ.open.has(d.iv)?PJ.open.delete(d.iv):PJ.open.add(d.iv);renderPInv()}
+});
 function penPdf(f='all'){
  if(!JS()){toast('Pustaka PDF belum termuat');return}
- const s=stats(R.day,f),doc=new (JS())({unit:'mm',format:'a4'});
+ const RG={from:PJ.from,to:PJ.to},s=stats(RG,f),doc=new (JS())({unit:'mm',format:'a4'});
  if(!doc.autoTable){toast('Pustaka tabel PDF belum termuat');return}
  const red=[200,50,31];
  doc.setFillColor(...red);doc.rect(0,0,210,34,'F');doc.setTextColor(255);
- doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('The Shawarma — Penjualan Harian',14,14);
- doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(fmtDay(R.day)+(f!=='all'?' · '+srcOf(f).n:''),14,21);
+ doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('The Shawarma — Penjualan',14,14);
+ doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(rangeTxt()+(f!=='all'?' · '+srcOf(f).n:''),14,21);
  doc.setFontSize(20);doc.setFont('helvetica','bold');doc.text(rp(s.omzet),196,16,{align:'right'});
  doc.setFontSize(8);doc.setFont('helvetica','normal');doc.text('Bersih',196,22,{align:'right'});doc.text('Dibuat '+new Date().toLocaleString('id-ID'),14,29);doc.setTextColor(0);
  let first=true;
  const T=(title,head,body,opt={})=>{const sy=first?46:doc.lastAutoTable.finalY+12;first=false;doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(title,14,sy-2);
   doc.autoTable({startY:sy,head:[head],body,theme:'striped',headStyles:{fillColor:red},styles:{fontSize:9,cellPadding:2},columnStyles:Object.fromEntries(head.map((h,i)=>[i,{halign:i?'right':'left'}])),margin:{left:14,right:14},...opt})};
- T('Ringkasan',['Keterangan','Nilai'],[['Pendapatan (sebelum diskon)',rp(s.gross)],['Diskon item',rp(s.di)],['Diskon total',rp(s.dg)],['Jumlah faktur',s.ok.length],['Item terjual',s.items],['Rata-rata per faktur',rp(s.ok.length?s.omzet/s.ok.length:0)],['Faktur dibatalkan',`${s.vd.length} (${rp(s.vd.reduce((a,o)=>a+o.total,0))})`],['BERSIH',rp(s.omzet)]]);
- if(f==='all'){const A=agg(R.day,'all');T('Per sumber',['Sumber','Faktur','Jumlah','%'],SRC.filter(x=>x.k!=='all').map(x=>{const g=agg(R.day,x.k);return[x.n,g.n,rp(g.v),A.v?Math.round(g.v/A.v*100)+'%':'0%']}).concat([['TOTAL',A.n,rp(A.v),'']]))}
- T('Daftar faktur',['No','Jam','Channel','Bayar','Item','Diskon','Total','Status'],s.os.map(({o})=>['#'+o.no,o.ts?hm(o.ts):o.time,chObj(o.ch).n,o.pay,o.lines.map(l=>`${l.q}x ${l.n}${l.add&&l.add.length?' (+'+l.add.join(', ')+')':''}`).join('\n'),discOf(o)?rp(discOf(o)):'',rp(o.total),o.void?'Batal':o.edited?'Diedit':'OK']),{columnStyles:{0:{halign:'left'},1:{halign:'left'},2:{halign:'left'},3:{halign:'left'},4:{halign:'left',cellWidth:62},5:{halign:'right'},6:{halign:'right'},7:{halign:'left'}}});
+ T('Ringkasan',['Keterangan','Nilai'],[['Pendapatan (sebelum diskon)',rp(s.gross)],['Diskon',rp(s.di+s.dg)],['Jumlah faktur',s.ok.length],['Faktur dibatalkan',`${s.vd.length} (${rp(s.vd.reduce((a,o)=>a+o.total,0))})`],['BERSIH',rp(s.omzet)]]);
+ if(f==='all'){const A=agg(RG,'all');T('Per sumber',['Sumber','Faktur','Jumlah','%'],SRC.filter(x=>x.k!=='all').map(x=>{const g=agg(RG,x.k);return[x.n,g.n,rp(g.v),A.v?Math.round(g.v/A.v*100)+'%':'0%']}).concat([['TOTAL',A.n,rp(A.v),'']]))}
+ T('Daftar faktur',['Tanggal','No','Jam','Sumber','Diskon','Total','Status'],s.os.map(({o})=>[o.day.split('-').reverse().join('/'),'#'+o.no,o.ts?hm(o.ts):'',o.ch==='local'?o.pay:chObj(o.ch).n,discOf(o)?'-'+rp(discOf(o)):'',rp(o.total),o.void?'Batal':o.edited?'Diedit':'OK']),{columnStyles:{0:{halign:'left'},1:{halign:'left'},2:{halign:'left'},3:{halign:'left'},4:{halign:'right'},5:{halign:'right'},6:{halign:'left'}}});
  const pc=doc.getNumberOfPages();for(let i=1;i<=pc;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text(`Halaman ${i}/${pc}`,196,290,{align:'right'})}
- savePdf(doc,`penjualan-harian-${R.day}${f!=='all'?'-'+f.replace(':','-'):''}.pdf`);
+ savePdf(doc,`penjualan-${PJ.from}${PJ.to!==PJ.from?'_'+PJ.to:''}${f!=='all'?'-'+f.replace(':','-'):''}.pdf`);
 }
 /* ---------- LAPORAN (detail) ---------- */
 function renderReport(){
@@ -365,7 +405,7 @@ function renderSync(){
 }
 const DAYLOAD={};
 async function ensureDay(day,force){
- if(!navigator.onLine)return;
+ if(!navigator.onLine)return;if(S.view==='penjualan'&&PJ.from===PJ.to&&PJ.from===day)RLOAD[day]=Date.now();
  if(!force&&DAYLOAD[day]&&Date.now()-DAYLOAD[day]<15000)return;
  DAYLOAD[day]=Date.now();
  try{
@@ -373,13 +413,26 @@ async function ensureDay(day,force){
   r.orders.forEach(x=>{const o=fromServer(x),i=orders.findIndex(y=>y.id===o.id);
    if(i<0){orders.push(o);changed=true}
    else if(!outbox.has(o.id)&&(o.updated_at||0)>(orders[i].updated_at||0)){orders[i]=o;changed=true}});
-  if(changed){persist();if(S.view!=='kasir'&&R.day===day)renderCur()}
+  if(changed){persist();if(S.view==='laporan'&&R.day===day)renderCur();if(S.view==='penjualan')renderPen()}
+ }catch(e){}
+}
+const RLOAD={};
+async function ensureRange(from,to,force){
+ if(from===to)return ensureDay(from,force);
+ if(!navigator.onLine)return;const key=from+'_'+to;
+ if(!force&&RLOAD[key]&&Date.now()-RLOAD[key]<15000)return;RLOAD[key]=Date.now();
+ try{
+  const r=await api(`/api/orders?from=${from}&to=${to}`);let changed=false;
+  r.orders.forEach(x=>{const o=fromServer(x),i=orders.findIndex(y=>y.id===o.id);
+   if(i<0){orders.push(o);changed=true}
+   else if(!outbox.has(o.id)&&(o.updated_at||0)>(orders[i].updated_at||0)){orders[i]=o;changed=true}});
+  if(changed){persist();if(S.view==='penjualan')renderPen()}
  }catch(e){}
 }
 const CSUM={};
 async function loadSummary(mk){
  CSUM[mk]={};
- try{const r=await api('/api/summary?month='+mk);r.days.forEach(d=>CSUM[mk][d.day]=d.total);if($('dd').open)renderCal()}catch(e){delete CSUM[mk]}
+ try{const r=await api('/api/summary?month='+mk);r.days.forEach(d=>CSUM[mk][d.day]=d.total);if($('dd').open)renderCal();if(S.view==='penjualan')renderPCal()}catch(e){delete CSUM[mk]}
 }
 async function loadBoot(){
  try{const b=await api('/api/bootstrap');applyBoot(b);if(S.view==='kasir')renderStatic();else if(S.view!=='pengaturan')renderCur()}
@@ -387,7 +440,7 @@ async function loadBoot(){
 }
 window.addEventListener('online',()=>{renderSync();syncNow();loadBoot()});
 window.addEventListener('offline',renderSync);
-setInterval(()=>{syncNow();if(S.view!=='kasir'&&S.view!=='pengaturan')ensureDay(R.day)},20000);
+setInterval(()=>{syncNow();if(S.view==='penjualan')ensureRange(PJ.from,PJ.to,true);else if(S.view==='laporan')ensureDay(R.day)},20000);
 
 /* ---------- PRINTER BLUETOOTH (ESC/POS) ---------- */
 const PR={dev:null,ch:null,wr:false,tries:0};
@@ -533,11 +586,9 @@ document.addEventListener('click',e=>{
  else if(d.inc){S.lines.find(x=>x.u==d.inc).q++;renderGrid();renderBill()}
  else if(d.dec){const l=S.lines.find(x=>x.u==d.dec);l.q--;if(l.q<=0)S.lines=S.lines.filter(x=>x!==l);renderGrid();renderBill()}
  else if(d.edit){openLine(+d.edit)}
- else if(d.f){R.f=d.f;renderPen()}
  else if(d.day){R.day=d.day;renderCur();ensureDay(R.day)}
  else if('pick' in d){openCal()}
- else if('pdf' in d){S.view==='penjualan'?penPdf('all'):reportPdf()}
- else if(d.src){openInv(d.src)}
+ else if('pdf' in d){S.view==='penjualan'?penPdf(PJ.f):reportPdf()}
  else if(d.rc){showReceipt(orders[+d.rc])}
  else if(d.eo){loadForEdit(+d.eo)}
  else if(d.void){const o=orders[+d.void];o.void=!o.void;dirty(o);renderCur();toast(o.void?`#${o.no} dibatalkan`:`#${o.no} dipulihkan`)}

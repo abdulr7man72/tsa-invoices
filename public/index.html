@@ -59,17 +59,17 @@
  <div class="stabs" id="stabs"></div>
 </section>
 <section id="pen" hidden>
- <div class="hero"><div class="in">
-  <div class="rtop" id="prtop"></div>
-  <div class="rdays" id="pdays"></div>
-  <p class="rdate" id="pdate"></p>
-  <div class="rnet"><span>Bersih</span><b id="pnet">Rp0</b><small id="psub"></small></div>
- </div></div>
- <div class="in">
-  <div class="kpi" id="pkpi"></div>
-  <h2 class="sh">Sumber penjualan <small class="mut">· ketuk kartu untuk melihat faktur</small></h2>
-  <div class="filters" id="pfilters"></div>
-  <p class="mut">Data tersimpan di server · offline tetap bisa jualan, faktur dikirim saat online.</p>
+ <header class="pbar"><button class="menub" data-menu aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1>Penjualan Harian</h1></header>
+ <div class="pgrid">
+  <div class="pleft">
+   <div class="pcard" id="pcal"></div>
+   <div class="pcard psum" id="psum"></div>
+   <div class="pcard psrc" id="psrc"></div>
+  </div>
+  <div class="pright" id="pright">
+   <div class="ivtop" id="pivh"></div>
+   <div class="pivl" id="pivl"></div>
+  </div>
  </div>
 </section>
 
@@ -79,7 +79,7 @@
 <dialog id="dr"><div class="dh"><h3>Struk</h3><button class="x" data-close>×</button></div><div class="db"><div class="chips" id="paper"></div><div class="rcpt" id="rcpt"></div></div><div class="df"><button id="copy">Salin</button><button id="rpdf">PDF</button><button class="pri" id="prt">Cetak struk</button></div></dialog>
 <dialog id="dprn"><div class="dh"><h3>Printer Bluetooth</h3><button class="x" data-close>×</button></div><div class="db" id="prnb"></div><div class="df" id="prnf"></div></dialog>
 <dialog id="dd"><div class="dh"><h3>Pilih tanggal</h3><button class="x" data-close>×</button></div><div class="db" id="calb"></div></dialog>
-<dialog id="dinv"><div class="dh"><div class="ivh" id="ivh"></div><button class="x" data-close>×</button></div><div class="db"><div class="inv" id="ivl"></div></div></dialog>
+
 <div class="toast" id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>

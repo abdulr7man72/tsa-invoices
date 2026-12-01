@@ -1,5 +1,5 @@
 // Service worker: simpan tampilan aplikasi agar tetap terbuka saat offline.
-const CACHE = 'kasir-v1';
+const CACHE = 'kasir-v2';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'];

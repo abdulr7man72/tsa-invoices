@@ -131,8 +131,10 @@ app.post('/api/orders/sync', async (c) => {
 
 app.get('/api/orders', async (c) => {
   const day = c.req.query('day');
-  if (!isDay(day)) return c.json({ error: 'day wajib YYYY-MM-DD' }, 400);
-  const { results } = await c.env.DB.prepare('SELECT * FROM orders WHERE day=? ORDER BY ts').bind(day).all();
+  const from = c.req.query('from') || day, to = c.req.query('to') || day;
+  if (!isDay(from) || !isDay(to)) return c.json({ error: 'day atau from/to wajib YYYY-MM-DD' }, 400);
+  if (to < from) return c.json({ error: 'to sebelum from' }, 400);
+  const { results } = await c.env.DB.prepare('SELECT * FROM orders WHERE day BETWEEN ? AND ? ORDER BY ts LIMIT 5000').bind(from, to).all();
   return c.json({ orders: results.map((r) => ({ ...r, lines: JSON.parse(r.lines) })) });
 });
 
